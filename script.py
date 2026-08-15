@@ -64,9 +64,9 @@ if __name__ == '__main__':
             subs.append(floor(int(key[-1]), value))
         elif key == 'total':
             total = value
-        elif key.startswith('grad') and not key.endswith('bill'):
+        elif key.startswith('grad'):
             grads.append(float(value) / len(subs))
-        elif key.startswith('grad') and key.endswith('bill'):
+        elif key.startswith('bill'):
             bills.append(value)
 
     for sub, bill in cal(subs, grads, bills):

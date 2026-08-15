@@ -8,7 +8,7 @@
     "grad1": 10,
     "grad2": 15,
 
-    "grad1bill": 2,
-    "grad2bill": 3,
-    "grad3bill": 4
+    "bill1": 2,
+    "bill2": 3,
+    "bill3": 4
 }
