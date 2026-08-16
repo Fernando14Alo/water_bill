@@ -5,55 +5,50 @@ class floor:
     def __init__(self, id, num):
         self.id = id
         self.num = num
-        self.grad = 0
+        self.grad = []
+        self.bill = 0
     
     def __lt__(self, other):
         return self.num < other.num
     
-    # 计算当前楼层的梯度和未用梯度额度
-    def getGrad(self, lastGrad, grads):
-        for i in range(len(grads)):
-            if self.num <= grads[i]:
-                self.grad = i
-                return (grads[i] - self.num) if i > lastGrad else 0
-        
-        return 0
-    
     # 计算水费
-    def bill(self, bills, grads):
-        sum = 0
+    def getBill(self, bills):
+        self.bill = 0
         
-        for i in range(len(grads) + 1):
-            if i == len(grads) or self.num <= grads[i]:
-                sum += bills[i] * (self.num - (grads[i-1] if i > 0 else 0))
+        for i in range(len(self.grad) + 1):
+            # 最大梯度
+            if i == len(self.grad):
+                self.bill += bills[i] * self.num
                 break
-            sum += bills[i] * (grads[i] - (grads[i-1] if i > 0 else 0))
-        
-        return sum
+            # 已满梯度
+            elif self.num <= self.grad[i]:
+                self.bill += bills[i] * self.num
+                self.grad[i] -= self.num
+                break
+            # 未满梯度
+            self.bill += bills[i] * self.grad[i]
+            self.num -= self.grad[i]
+            self.grad[i] = 0
 
-def cal(subs, grads, bills):
-    gradOffset = 0
-    
+def cal(subs, bills):
     subs.sort()
     
     for i in range(len(subs)):
         # 计算当前楼层的水费
-        bill = subs[i].bill(bills, grads)
-
-        # 未用梯度额度
-        gradOffset = subs[i].getGrad(subs[i-1].grad if i > 0 else -1, grads)
+        subs[i].getBill(bills)
         
         # 如果当前楼层的梯度小于上一个楼层的梯度，则将未用的梯度额度平均分配给后续楼层
-        if i > 0 and subs[i-1].grad < subs[i].grad:
-            for j in range(subs[i].grad, len(grads)):
-                grads[j] += gradOffset / (len(subs) - 1 - i)
+        for j in range(i + 1, len(subs)):
+            cnt = len(subs) - i - 1
+            for k in range(len(subs[j].grad)):
+                subs[j].grad[k] += subs[i].grad[k] / cnt
         
-        yield subs[i].id, bill
+    return subs
         
 
 if __name__ == '__main__':
-    # 分表读数 总表读数 梯度端点 梯度水费
-    subs, total, grads, bills = [], 0, [], []
+    # 分表读数 梯度端点 梯度水费 总表水费
+    subs, grads, bills, total = [], [], [], 0
 
     # 读取配置文件中的数据
     with open('conf.json', 'r', encoding='utf-8') as f:
@@ -62,12 +57,33 @@ if __name__ == '__main__':
     for key, value in conf.items():
         if key.startswith('sub'):
             subs.append(floor(int(key[-1]), value))
-        elif key == 'total':
-            total = value
         elif key.startswith('grad'):
             grads.append(float(value) / len(subs))
         elif key.startswith('bill'):
-            bills.append(value)
+            bills.append(float(value))
+        elif key == 'total':
+            total = round(float(value), 2)
 
-    for sub, bill in cal(subs, grads, bills):
-        print(f'第{sub}户水费: {bill}元')
+    for i in range(1, len(grads)):
+        grads[i] -= grads[i-1]
+
+    for sub in subs:
+        sub.grad = grads.copy()
+
+    # 计算水费
+    subs = cal(subs, bills)
+    
+    # 误差计算
+    offset = total
+    for sub in subs:
+        offset -= sub.bill
+    
+    for i in range(len(subs) - 1):
+        subs[i].bill += offset / len(subs)
+        subs[i].bill = round(subs[i].bill, 2)
+        total -= subs[i].bill
+    subs[-1].bill = total
+
+    # 输出结果
+    for sub in subs:
+        print(f'第{sub.id}层水费: {sub.bill}')
